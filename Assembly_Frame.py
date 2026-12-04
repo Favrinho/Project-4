@@ -57,10 +57,52 @@ def LocalStiffnessAssemblyTruss(bar):
 
 # local element stiffness matrix for a frame element
 def LocalStiffnessAssemblyFrame(beam):
-    # COMPLETE THIS PORTION OF THE CODE
-    # REFER TO the function
-    #       LocalStiffnessAssemblyTruss
-    # for guidance
+    local_stiffness = np.zeros([6, 6])
+
+    # 1. Extract member and material properties
+    A = beam.A
+    E = beam.E
+    I = beam.I
+    L = beam.Length()
+    [lambdax, lambday] = beam.LambdaTerms()
+    EA_L = E * A / L
+    EI_L3 = 12.0 * E * I / (L ** 3)
+    EI_L2 = 6.0 * E * I / (L ** 2)
+    EI_L4 = 4.0 * E * I / L
+    EI_L2_half = 2.0 * E * I / L
+
+    k_local = np.array([
+        [EA_L,  0.0,        0.0,        -EA_L, 0.0,        0.0       ],
+        [0.0,   EI_L3,      EI_L2,      0.0,   -EI_L3,     EI_L2     ],
+        [0.0,   EI_L2,      EI_L4,      0.0,   -EI_L2,     EI_L2_half],
+        [-EA_L, 0.0,        0.0,        EA_L,  0.0,        0.0       ],
+        [0.0,   -EI_L3,     -EI_L2,     0.0,   EI_L3,      -EI_L2    ],
+        [0.0,   EI_L2,      EI_L2_half, 0.0,   -EI_L2,     EI_L4     ]
+    ], dtype=float)
+
+    c = lambdax
+    s = lambday
+    T_node = np.array([
+        [c,   s,   0.0],
+        [-s,  c,   0.0],
+        [0.0, 0.0, 1.0]
+    ], dtype=float)
+
+    T = np.zeros([6, 6], dtype=float)
+    T[0:3, 0:3] = T_node
+    T[3:6, 3:6] = T_node
+
+    k_global = T.T @ k_local @ T
+
+    for i in range(0, 6):
+        for j in range(i, 6):
+            local_stiffness[i, j] = k_global[i, j]
+
+    for i in range(0, 6):
+        for j in range(i + 1, 6):
+            local_stiffness[j, i] = local_stiffness[i, j]
+
+    return local_stiffness
     return
 
 # transform from local stiffness indices to global stiffness indices
